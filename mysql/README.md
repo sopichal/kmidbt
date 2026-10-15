@@ -48,12 +48,12 @@ Run the HR schema script using the MySQL client from a Docker container:
 
 **Linux/macOS:**
 ```bash
-docker run -it --rm --network kmidbt-net -v $(pwd)/ddl:/ddl mysql:8.1.0 mysql -hmysqlsrv01 -uroot -preptiles -e "source /ddl/hr-schema-mysql.sql"
+docker run -it --rm --network mysql_kmidbt-net -v $(pwd)/ddl:/ddl mysql:8.1.0 mysql -hmysqlsrv01 -uroot -preptiles -e "source /ddl/hr-schema-mysql.sql"
 ```
 
 **Windows PowerShell:**
 ```powershell
-docker run -it --rm --network kmidbt-net -v ${PWD}/ddl:/ddl mysql:8.1.0 mysql -hmysqlsrv01 -uroot -preptiles -e "source /ddl/hr-schema-mysql.sql"
+docker run -it --rm --network mysql_kmidbt-net -v ${PWD}/ddl:/ddl mysql:8.1.0 mysql -hmysqlsrv01 -uroot -preptiles -e "source /ddl/hr-schema-mysql.sql"
 ```
 
 This command:
