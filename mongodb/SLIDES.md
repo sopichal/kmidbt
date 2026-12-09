@@ -1224,6 +1224,79 @@ Demo: `examples/transactions.js` (3-node cluster). **Isolation:** inside an open
 
 ---
 
+## Change Streams
+
+Subscribe to changes instead of polling: the server pushes every insert, update and delete to the client as it happens.
+
+```javascript
+// the $match filter runs on the server
+const stream = db.orders_live.watch(
+  [{ $match: { operationType: { $in: ["insert", "update"] } } }],
+  { fullDocument: "updateLookup" }     // updates: whole document
+)
+while (true) {
+  const ev = stream.tryNext()          // null = nothing new yet
+  if (ev) printjson({ op: ev.operationType, id: ev.documentKey._id })
+  else sleep(200)
+}
+```
+
+- Built on the replication log (oplog) - needs a **replica set**
+- Use cases: notifications, cache invalidation, syncing to search or analytics, live dashboards
+
+---
+
+## Live Order Feed: Running the Demo
+
+Start the 3-node cluster, then from the `mongodb/` directory:
+
+```bash
+# terminal 1: watcher - prints every change (Ctrl+C to stop)
+docker run --rm -it --network kmidbt-net \
+  -v "$(pwd)/examples:/examples" mongo:7.0 \
+  mongosh "mongodb://admin:reptiles@mongodb1,mongodb2,mongodb3/kmidbt?replicaSet=rs0&authSource=admin&serverSelectionTimeoutMS=5000" \
+  --quiet --file /examples/change-stream-watch.js
+
+# terminal 2: producer - a new order, shipped, delivered... every second
+docker run --rm -i --network kmidbt-net \
+  -v "$(pwd)/examples:/examples" mongo:7.0 \
+  mongosh "mongodb://admin:reptiles@mongodb1,mongodb2,mongodb3/kmidbt?replicaSet=rs0&authSource=admin" \
+  --quiet --file /examples/change-stream-produce.js
+```
+
+Windows: same commands with `${PWD}` and `` ` `` (PowerShell) or `%cd%` and `^` (cmd) - see "Running the Demo Scripts".
+
+---
+
+## Live Order Feed: Output and Failover
+
+**Failover demo:** while both run, find the PRIMARY with `rs.status()` and stop it (`docker stop mongodb1`). After ~10 s the watcher continues on the new primary and first delivers everything it missed:
+
+```text
+22:40:22  INSERT  order 32  Tereza ordered USB-C Hub for 39.99 (processing)
+22:40:23  UPDATE  order 32  changed {"status":"shipped", ...}
+22:40:24  DELETE  order 32  removed
+                  ... primary stopped at 22:40:25, ~10 s silence ...
+22:40:35  INSERT  order 33  Martin ordered Mechanical Keyboard for 89.99 ...
+22:40:35  UPDATE  order 33  changed {"status":"shipped", ...}
+22:40:35  UPDATE  order 33  changed {"status":"delivered"}
+```
+
+---
+
+## Change Streams and Failover
+
+- Every event has a **resume token** (`ev._id`) - the stream continues right after the last event it saw, so **no event is lost**
+- The open stream belongs to the old primary: the driver first waits for that server, by default 30 s - in our test twice, **about a minute** without output
+- Fix: `serverSelectionTimeoutMS=5000` in the watcher URI - the stream gives up on the dead node quickly and resumes on the new primary
+
+| Measured (30 changes, primary stopped) | Default (30 s) | `serverSelectionTimeoutMS=5000` |
+|---|---|---|
+| Silence after the primary stops | 60 s | 10-11 s |
+| Events lost | 0 | 0 |
+
+---
+
 ## Sharding (Advanced)
 
 :::::: {.columns}

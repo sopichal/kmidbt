@@ -100,6 +100,7 @@ Runnable demo scripts (each creates its own collections, so they work without th
 | `indexes-explain.js` | `explain()`, COLLSCAN vs IXSCAN, ESR rule, covered queries (100 000 generated orders) | single node or cluster |
 | `schema-validation.js` | `$jsonSchema` validator, rejected inserts/updates, `warn` vs `error` | single node or cluster |
 | `transactions.js` | bank transfer: commit, abort after a crash, isolation | 3-node cluster |
+| `change-stream-watch.js` + `change-stream-produce.js` | live order feed with `watch()`; survives a primary failover without losing events | 3-node cluster |
 
 Run a script in a throwaway `mongosh` container (from the `mongodb/` directory).
 macOS / Linux:
@@ -114,6 +115,19 @@ docker run --rm -i --network kmidbt-net -v "$(pwd)/examples:/examples" mongo:7.0
 docker run --rm -i --network kmidbt-net -v "$(pwd)/examples:/examples" mongo:7.0 \
   mongosh "mongodb://admin:reptiles@mongodb1:27017,mongodb2:27017,mongodb3:27017/kmidbt?replicaSet=rs0&authSource=admin" \
   --quiet --file /examples/transactions.js
+```
+
+Change streams (3-node cluster) - the watcher runs until Ctrl+C, so use `-it`, and add
+`serverSelectionTimeoutMS=5000` so it resumes on a new primary after ~10 s instead of ~60 s:
+```bash
+# terminal 1
+docker run --rm -it --network kmidbt-net -v "$(pwd)/examples:/examples" mongo:7.0 \
+  mongosh "mongodb://admin:reptiles@mongodb1,mongodb2,mongodb3/kmidbt?replicaSet=rs0&authSource=admin&serverSelectionTimeoutMS=5000" \
+  --quiet --file /examples/change-stream-watch.js
+# terminal 2
+docker run --rm -i --network kmidbt-net -v "$(pwd)/examples:/examples" mongo:7.0 \
+  mongosh "mongodb://admin:reptiles@mongodb1,mongodb2,mongodb3/kmidbt?replicaSet=rs0&authSource=admin" \
+  --quiet --file /examples/change-stream-produce.js
 ```
 
 Windows PowerShell:

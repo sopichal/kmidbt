@@ -1225,6 +1225,79 @@ Ukázka: `examples/transactions.js` (cluster ze 3 uzlů). **Izolace:** uvnitř o
 
 ---
 
+## Change streamy
+
+Odběr změn místo opakovaného dotazování: server posílá klientovi každé vložení, změnu a smazání v okamžiku, kdy nastane.
+
+```javascript
+// filtr $match běží na serveru
+const stream = db.orders_live.watch(
+  [{ $match: { operationType: { $in: ["insert", "update"] } } }],
+  { fullDocument: "updateLookup" }     // u změn celý dokument
+)
+while (true) {
+  const ev = stream.tryNext()          // null = zatím nic nového
+  if (ev) printjson({ op: ev.operationType, id: ev.documentKey._id })
+  else sleep(200)
+}
+```
+
+- Stojí na replikačním logu (oplog) - vyžaduje **replica set**
+- Použití: notifikace, invalidace cache, synchronizace do vyhledávání či analytiky, živé dashboardy
+
+---
+
+## Živý přehled objednávek: spuštění
+
+Spusťte cluster ze 3 uzlů, pak z adresáře `mongodb/`:
+
+```bash
+# terminál 1: watcher - vypisuje každou změnu (ukončení Ctrl+C)
+docker run --rm -it --network kmidbt-net \
+  -v "$(pwd)/examples:/examples" mongo:7.0 \
+  mongosh "mongodb://admin:reptiles@mongodb1,mongodb2,mongodb3/kmidbt?replicaSet=rs0&authSource=admin&serverSelectionTimeoutMS=5000" \
+  --quiet --file /examples/change-stream-watch.js
+
+# terminál 2: producer - každou sekundu nová objednávka, odeslání, doručení...
+docker run --rm -i --network kmidbt-net \
+  -v "$(pwd)/examples:/examples" mongo:7.0 \
+  mongosh "mongodb://admin:reptiles@mongodb1,mongodb2,mongodb3/kmidbt?replicaSet=rs0&authSource=admin" \
+  --quiet --file /examples/change-stream-produce.js
+```
+
+Windows: stejné příkazy s `${PWD}` a `` ` `` (PowerShell) nebo `%cd%` a `^` (cmd) - viz "Spuštění ukázkových skriptů".
+
+---
+
+## Živý přehled: výstup a převzetí
+
+**Ukázka převzetí:** zatímco oba skripty běží, zjistěte PRIMARY pomocí `rs.status()` a zastavte ho (`docker stop mongodb1`). Asi po 10 s watcher pokračuje na novém primary a nejdřív doručí vše, co zmeškal:
+
+```text
+22:40:22  INSERT  order 32  Tereza ordered USB-C Hub for 39.99 (processing)
+22:40:23  UPDATE  order 32  changed {"status":"shipped", ...}
+22:40:24  DELETE  order 32  removed
+                  ... primary zastaven v 22:40:25, asi 10 s ticho ...
+22:40:35  INSERT  order 33  Martin ordered Mechanical Keyboard for 89.99 ...
+22:40:35  UPDATE  order 33  changed {"status":"shipped", ...}
+22:40:35  UPDATE  order 33  changed {"status":"delivered"}
+```
+
+---
+
+## Change streamy a převzetí (failover)
+
+- Každá událost má **resume token** (`ev._id`) - stream pokračuje hned za poslední viděnou událostí, takže **žádná událost se neztratí**
+- Otevřený stream patří starému primary: ovladač nejdřív čeká na tento server, výchozí limit je 30 s - v našem testu dvakrát, tedy **asi minutu** bez výstupu
+- Řešení: `serverSelectionTimeoutMS=5000` v URI watcheru - stream se mrtvého uzlu rychle vzdá a pokračuje na novém primary
+
+| Změřeno (30 změn, zastavený primary) | Výchozí (30 s) | `serverSelectionTimeoutMS=5000` |
+|---|---|---|
+| Ticho po zastavení primary | 60 s | 10-11 s |
+| Ztracené události | 0 | 0 |
+
+---
+
 ## Sharding (pokročilé)
 
 :::::: {.columns}
