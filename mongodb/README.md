@@ -155,54 +155,32 @@ Key differences:
 
 ## Generating Presentation Slides
 
-The course materials include a complete slide deck in `SLIDES.md` that can be converted to PowerPoint format.
+The course materials include a complete slide deck in `SLIDES.md` that is converted to an
+editable PowerPoint (4:3, KMI course design) with the repo tool `tools/md2pptx/`.
 
 ### Prerequisites
 
-Install required tools:
 ```bash
-# Install Pandoc (for markdown to PPTX conversion)
-brew install pandoc  # macOS
-# or: sudo apt install pandoc  # Linux
+brew install pandoc            # macOS (or: sudo apt install pandoc)
 
-# Install Python dependencies (for styling)
-pip install python-pptx
+# from the repository root - all Python uses the repo-root .venv
+python3 -m venv .venv
+.venv/bin/pip install -r tools/md2pptx/requirements.txt
 ```
 
 ### Generating Slides
 
-**Step 1: Convert Markdown to PowerPoint**
-
-From the `mongodb/` directory:
+From the repository root:
 
 ```bash
-# Generate basic PowerPoint presentation
-pandoc SLIDES.md -o mongodb-slides.pptx
+.venv/bin/python tools/md2pptx/md2pptx.py mongodb/SLIDES.md -o mongodb/mongodb-slides.pptx
 ```
 
-**Step 2: Apply Professional Styling (Optional)**
+The tool builds a pandoc reference template from `tools/md2pptx/kmi-base.pptx`, runs pandoc and
+post-processes the result (Consolas code blocks, shrinking overflowing slides). The deck header
+and footer come from the `SLIDES.md` front matter (`header:`, `footer:`) or `--header` / `--footer`.
 
-Use the included Python styler to apply MongoDB-themed colors and consistent formatting:
-
-```bash
-# Apply MongoDB styling
-python3 style_mongodb.py mongodb-slides.pptx mongodb-slides-styled.pptx
-```
-
-The styler applies:
-- MongoDB color scheme (green #00ED64 on dark backgrounds)
-- Consistent fonts (Segoe UI)
-- Course branding footer
-- Slide numbers
-- Professional gradients and accent bars
-
-**Using a Template:**
-
-If you have an existing PowerPoint template:
-
-```bash
-python style_mongodb.py mongodb-slides.pptx --template "/path/to/template.pptx"
-```
+In Claude Code you can just run `/md2pptx mongodb/SLIDES.md`.
 
 ### Slide Deck Content
 

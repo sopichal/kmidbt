@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600"
+     font-family="Avenir, 'Avenir Next', Arial, sans-serif">
+  <!-- MongoDB sharded cluster - KMI slide theme colours:
+       blue #4783E4, grey #838787, orange #FF7F00 -->
+  <defs>
+    <marker id="a-grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#838787"/>
+    </marker>
+    <marker id="a-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#FF7F00"/>
+    </marker>
+  </defs>
+  <rect width="600" height="600" fill="#FFFFFF"/>
+
+  <!-- Application -->
+  <rect x="40" y="10" width="300" height="62" rx="10" fill="#F2F2F2" stroke="#838787" stroke-width="2"/>
+  <text x="190" y="50" text-anchor="middle" font-size="23" font-weight="bold" fill="#222222">Application</text>
+  <line x1="190" y1="74" x2="190" y2="124" stroke="#838787" stroke-width="3" marker-end="url(#a-grey)"/>
+
+  <!-- mongos -->
+  <rect x="40" y="128" width="300" height="84" rx="12" fill="#4783E4" stroke="#4783E4" stroke-width="2"/>
+  <text x="190" y="164" text-anchor="middle" font-size="27" font-weight="bold" fill="#FFFFFF">mongos</text>
+  <text x="190" y="194" text-anchor="middle" font-size="18" fill="#FFFFFF">query router</text>
+
+  <!-- config servers -->
+  <rect x="390" y="118" width="190" height="104" rx="12" fill="#FFF4E8" stroke="#FF7F00" stroke-width="2"/>
+  <text x="485" y="152" text-anchor="middle" font-size="20" font-weight="bold" fill="#222222">Config</text>
+  <text x="485" y="176" text-anchor="middle" font-size="20" font-weight="bold" fill="#222222">servers</text>
+  <text x="485" y="204" text-anchor="middle" font-size="15" fill="#535353">chunk → shard map</text>
+  <line x1="344" y1="170" x2="386" y2="170" stroke="#FF7F00" stroke-width="2" stroke-dasharray="5 4"
+        marker-start="url(#a-orange)" marker-end="url(#a-orange)"/>
+
+  <!-- routing to shards -->
+  <line x1="190" y1="214" x2="105" y2="318" stroke="#838787" stroke-width="3" marker-end="url(#a-grey)"/>
+  <line x1="190" y1="214" x2="300" y2="318" stroke="#838787" stroke-width="3" marker-end="url(#a-grey)"/>
+  <line x1="190" y1="214" x2="495" y2="318" stroke="#838787" stroke-width="3" marker-end="url(#a-grey)"/>
+  <text x="372" y="268" font-size="16" fill="#535353">routes by shard key</text>
+
+  <!-- Shard template: box, title, key range, mini replica set (P S S) -->
+  <g>
+    <rect x="15" y="322" width="180" height="204" rx="12" fill="#EAF1FC" stroke="#4783E4" stroke-width="2"/>
+    <text x="105" y="356" text-anchor="middle" font-size="23" font-weight="bold" fill="#4783E4">Shard 1</text>
+    <text x="105" y="384" text-anchor="middle" font-size="17" fill="#222222">keys A – H</text>
+    <rect x="33" y="410" width="144" height="34" rx="6" fill="#4783E4"/>
+    <text x="105" y="433" text-anchor="middle" font-size="16" font-weight="bold" fill="#FFFFFF">PRIMARY</text>
+    <rect x="33" y="452" width="68" height="30" rx="6" fill="#FFFFFF" stroke="#4783E4" stroke-width="1.5"/>
+    <text x="67" y="473" text-anchor="middle" font-size="15" fill="#222222">SEC</text>
+    <rect x="109" y="452" width="68" height="30" rx="6" fill="#FFFFFF" stroke="#4783E4" stroke-width="1.5"/>
+    <text x="143" y="473" text-anchor="middle" font-size="15" fill="#222222">SEC</text>
+    <text x="105" y="510" text-anchor="middle" font-size="15" fill="#535353">replica set</text>
+  </g>
+  <g transform="translate(195 0)">
+    <rect x="15" y="322" width="180" height="204" rx="12" fill="#EAF1FC" stroke="#4783E4" stroke-width="2"/>
+    <text x="105" y="356" text-anchor="middle" font-size="23" font-weight="bold" fill="#4783E4">Shard 2</text>
+    <text x="105" y="384" text-anchor="middle" font-size="17" fill="#222222">keys I – Q</text>
+    <rect x="33" y="410" width="144" height="34" rx="6" fill="#4783E4"/>
+    <text x="105" y="433" text-anchor="middle" font-size="16" font-weight="bold" fill="#FFFFFF">PRIMARY</text>
+    <rect x="33" y="452" width="68" height="30" rx="6" fill="#FFFFFF" stroke="#4783E4" stroke-width="1.5"/>
+    <text x="67" y="473" text-anchor="middle" font-size="15" fill="#222222">SEC</text>
+    <rect x="109" y="452" width="68" height="30" rx="6" fill="#FFFFFF" stroke="#4783E4" stroke-width="1.5"/>
+    <text x="143" y="473" text-anchor="middle" font-size="15" fill="#222222">SEC</text>
+    <text x="105" y="510" text-anchor="middle" font-size="15" fill="#535353">replica set</text>
+  </g>
+  <g transform="translate(390 0)">
+    <rect x="15" y="322" width="180" height="204" rx="12" fill="#EAF1FC" stroke="#4783E4" stroke-width="2"/>
+    <text x="105" y="356" text-anchor="middle" font-size="23" font-weight="bold" fill="#4783E4">Shard 3</text>
+    <text x="105" y="384" text-anchor="middle" font-size="17" fill="#222222">keys R – Z</text>
+    <rect x="33" y="410" width="144" height="34" rx="6" fill="#4783E4"/>
+    <text x="105" y="433" text-anchor="middle" font-size="16" font-weight="bold" fill="#FFFFFF">PRIMARY</text>
+    <rect x="33" y="452" width="68" height="30" rx="6" fill="#FFFFFF" stroke="#4783E4" stroke-width="1.5"/>
+    <text x="67" y="473" text-anchor="middle" font-size="15" fill="#222222">SEC</text>
+    <rect x="109" y="452" width="68" height="30" rx="6" fill="#FFFFFF" stroke="#4783E4" stroke-width="1.5"/>
+    <text x="143" y="473" text-anchor="middle" font-size="15" fill="#222222">SEC</text>
+    <text x="105" y="510" text-anchor="middle" font-size="15" fill="#535353">replica set</text>
+  </g>
+
+  <text x="300" y="568" text-anchor="middle" font-size="18" fill="#222222">Data split into <tspan font-weight="bold">chunks</tspan> by shard key,</text>
+  <text x="300" y="592" text-anchor="middle" font-size="18" fill="#222222">balancer moves chunks between shards</text>
+</svg>

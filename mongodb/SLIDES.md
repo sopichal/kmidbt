@@ -1,15 +1,8 @@
 ---
-title: MongoDB - NoSQL Database
-author: KMI DBT Course
-date: 2024
-theme: default
----
-
-# MongoDB - NoSQL Database
-
-**KMI DBT Course**
-Palacký University, Department of Computer Science
-
+title: MongoDB
+subtitle: Database Technologies
+header: MongoDB
+footer: KMI/Database Technologies
 ---
 
 ## Table of Contents
@@ -47,6 +40,10 @@ Traditional relational databases faced challenges:
 - Clothing: Size, color, material
 - Books: ISBN, author, publisher
 
+---
+
+## Real-World Examples (cont.)
+
 **Social Media Posts:**
 - Text, images, videos, comments
 - Variable number of likes, tags
@@ -67,6 +64,10 @@ MongoDB was created (2007-2009) to solve these problems:
 - Store JSON-like documents
 - No predefined structure required
 - Easy to evolve data model
+
+---
+
+## Why MongoDB? (cont.)
 
 **2. Horizontal Scalability**
 - Built-in sharding (data distribution)
@@ -110,19 +111,23 @@ MongoDB was created (2007-2009) to solve these problems:
 
 ## Document Model
 
+:::::: {.columns}
+::: {.column}
 **Relational approach (MySQL):**
-```sql
--- Employees table
+
+*employees*
+
 | id  | first_name | last_name | dept_id |
 |-----|------------|-----------|---------|
 | 100 | Steven     | King      | 90      |
 
--- Departments table
+*departments*
+
 | id | name      | location_id |
 |----|-----------|-------------|
 | 90 | Executive | 1700        |
-```
-
+:::
+::: {.column}
 **Document approach (MongoDB):**
 ```json
 {
@@ -136,10 +141,12 @@ MongoDB was created (2007-2009) to solve these problems:
   }
 }
 ```
+:::
+::::::
 
 ---
 
-## Key Concepts
+## Key Concepts: Database & Collection
 
 **Database**
 - Container for collections
@@ -149,6 +156,10 @@ MongoDB was created (2007-2009) to solve these problems:
 - Group of documents
 - Like a table in SQL
 - No fixed schema
+
+---
+
+## Key Concepts: Document & Field
 
 **Document**
 - JSON-like record (BSON format)
@@ -238,27 +249,7 @@ MongoDB was created (2007-2009) to solve these problems:
 
 ## MongoDB Architecture
 
-```
-┌─────────────────────────────────────┐
-│         Application Layer           │
-│   (Your App, Mongo Express, etc)    │
-└─────────────────┬───────────────────┘
-                  │
-┌─────────────────▼───────────────────┐
-│         MongoDB Server              │
-│  ┌──────────────────────────────┐  │
-│  │     Query Engine             │  │
-│  ├──────────────────────────────┤  │
-│  │     Storage Engine           │  │
-│  │       (WiredTiger)           │  │
-│  └──────────────────────────────┘  │
-└─────────────────┬───────────────────┘
-                  │
-┌─────────────────▼───────────────────┐
-│      Data Files (BSON)              │
-│      Indexes                        │
-└─────────────────────────────────────┘
-```
+![](diagrams/mongodb-architecture.png)
 
 ---
 
@@ -695,24 +686,17 @@ db.products.createIndex({
 
 ## MongoDB Replica Set
 
-```
-┌─────────────────┐
-│   Application   │
-└────────┬────────┘
-         │
-    ┌────┴────┐
-    │         │
-┌───▼───┐ ┌──▼────┐ ┌────────┐
-│Primary│─│Second-│─│Second- │
-│       │ │ary 1  │ │ary 2   │
-└───────┘ └───────┘ └────────┘
-  (Write)  (Read)    (Read)
-```
-
+:::::: {.columns}
+::: {.column}
+![](diagrams/mongodb-replica-set.png)
+:::
+::: {.column}
 **Key concepts:**
 - **Primary** - Handles all writes
 - **Secondary** - Replicates data from primary
 - **Automatic failover** - If primary fails, secondary becomes primary
+:::
+::::::
 
 ---
 
@@ -855,20 +839,12 @@ docker start mongodb1
 
 ## Sharding (Advanced)
 
+:::::: {.columns}
+::: {.column}
+![](diagrams/mongodb-sharding.png)
+:::
+::: {.column}
 For **very large** datasets:
-
-```
-┌─────────────┐
-│   mongos    │  (Query Router)
-└──────┬──────┘
-       │
-   ┌───┴───┬───────┐
-   │       │       │
-┌──▼──┐ ┌──▼──┐ ┌──▼──┐
-│Shard│ │Shard│ │Shard│
-│  1  │ │  2  │ │  3  │
-└─────┘ └─────┘ └─────┘
-```
 
 **Sharding = Horizontal data partitioning**
 - Data split across multiple servers
@@ -876,6 +852,8 @@ For **very large** datasets:
 - Automatic data distribution
 
 **Not covered in this course** (replica sets are sufficient for learning)
+:::
+::::::
 
 ---
 
@@ -1029,7 +1007,7 @@ Department of Computer Science
 
 ---
 
-# Thank You!
+## Thank You!
 
 **Next Steps:**
 1. Start the Docker environment

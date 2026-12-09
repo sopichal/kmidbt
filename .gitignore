@@ -39,3 +39,13 @@ Thumbs.db
 *.bak
 
 CLAUDE.md
+
+# Python virtualenv (repo root)
+.venv/
+
+# PowerPoint files are generated (tools/md2pptx) - only the theme template is versioned
+*.pptx
+!tools/md2pptx/kmi-base.pptx
+
+# Python bytecode
+__pycache__/

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 480" width="960" height="480"
+     font-family="Avenir, 'Avenir Next', Arial, sans-serif">
+  <!-- MongoDB architecture - colours follow the KMI slide theme
+       blue #4783E4 (titles), grey #838787 (header/footer), orange #FF7F00 (subtitle) -->
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#838787"/>
+    </marker>
+  </defs>
+  <rect width="960" height="480" fill="#FFFFFF"/>
+
+  <!-- Application layer -->
+  <rect x="160" y="6" width="640" height="76" rx="10" fill="#F2F2F2" stroke="#838787" stroke-width="2"/>
+  <text x="480" y="38" text-anchor="middle" font-size="24" font-weight="bold" fill="#222222">Application Layer</text>
+  <text x="480" y="66" text-anchor="middle" font-size="18" fill="#535353">Your app, Mongo Express, mongosh, drivers</text>
+
+  <line x1="480" y1="84" x2="480" y2="118" stroke="#838787" stroke-width="3" marker-end="url(#arrow)"/>
+
+  <!-- MongoDB server -->
+  <rect x="160" y="122" width="640" height="230" rx="10" fill="#EAF1FC" stroke="#4783E4" stroke-width="2.5"/>
+  <text x="480" y="156" text-anchor="middle" font-size="24" font-weight="bold" fill="#4783E4">MongoDB Server (mongod)</text>
+
+  <rect x="210" y="174" width="540" height="64" rx="8" fill="#FFFFFF" stroke="#4783E4" stroke-width="2"/>
+  <text x="480" y="203" text-anchor="middle" font-size="21" font-weight="bold" fill="#222222">Query Engine</text>
+  <text x="480" y="227" text-anchor="middle" font-size="16" fill="#535353">parsing · query planner · aggregation pipeline</text>
+
+  <line x1="480" y1="240" x2="480" y2="262" stroke="#4783E4" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <rect x="210" y="266" width="540" height="64" rx="8" fill="#FFFFFF" stroke="#4783E4" stroke-width="2"/>
+  <text x="480" y="295" text-anchor="middle" font-size="21" font-weight="bold" fill="#222222">Storage Engine</text>
+  <text x="480" y="319" text-anchor="middle" font-size="16" fill="#535353">WiredTiger · cache · compression · journal</text>
+
+  <line x1="480" y1="354" x2="480" y2="388" stroke="#838787" stroke-width="3" marker-end="url(#arrow)"/>
+
+  <!-- Disk -->
+  <rect x="160" y="392" width="640" height="82" rx="10" fill="#FFF4E8" stroke="#FF7F00" stroke-width="2"/>
+  <rect x="200" y="412" width="260" height="44" rx="6" fill="#FFFFFF" stroke="#FF7F00" stroke-width="1.5"/>
+  <text x="330" y="441" text-anchor="middle" font-size="20" font-weight="bold" fill="#222222">Data Files (BSON)</text>
+  <rect x="500" y="412" width="260" height="44" rx="6" fill="#FFFFFF" stroke="#FF7F00" stroke-width="1.5"/>
+  <text x="630" y="441" text-anchor="middle" font-size="20" font-weight="bold" fill="#222222">Indexes</text>
+</svg>

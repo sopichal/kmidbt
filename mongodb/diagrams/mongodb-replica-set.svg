@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600"
+     font-family="Avenir, 'Avenir Next', Arial, sans-serif">
+  <!-- MongoDB replica set (rs0) - KMI slide theme colours:
+       blue #4783E4, grey #838787, orange #FF7F00 -->
+  <defs>
+    <marker id="a-grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#838787"/>
+    </marker>
+    <marker id="a-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4783E4"/>
+    </marker>
+    <marker id="a-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#FF7F00"/>
+    </marker>
+  </defs>
+  <rect width="600" height="600" fill="#FFFFFF"/>
+
+  <!-- Application -->
+  <rect x="170" y="10" width="260" height="70" rx="10" fill="#F2F2F2" stroke="#838787" stroke-width="2"/>
+  <text x="300" y="41" text-anchor="middle" font-size="24" font-weight="bold" fill="#222222">Application</text>
+  <text x="300" y="67" text-anchor="middle" font-size="17" fill="#535353">driver / mongosh</text>
+
+  <!-- writes + reads to primary -->
+  <line x1="300" y1="82" x2="300" y2="182" stroke="#838787" stroke-width="3" marker-end="url(#a-grey)"/>
+  <text x="312" y="128" font-size="18" fill="#535353">writes</text>
+  <text x="312" y="150" font-size="18" fill="#535353">+ reads (default)</text>
+
+  <!-- optional secondary reads -->
+  <path d="M168,60 C60,90 40,250 82,410" fill="none" stroke="#838787" stroke-width="2" stroke-dasharray="7 6" marker-end="url(#a-grey)"/>
+  <path d="M432,60 C540,90 560,250 518,410" fill="none" stroke="#838787" stroke-width="2" stroke-dasharray="7 6" marker-end="url(#a-grey)"/>
+  <text x="18" y="250" font-size="16" fill="#838787" transform="rotate(-78 18 250)">reads (readPreference)</text>
+
+  <!-- Primary -->
+  <rect x="180" y="186" width="240" height="96" rx="12" fill="#4783E4" stroke="#4783E4" stroke-width="2"/>
+  <text x="300" y="226" text-anchor="middle" font-size="27" font-weight="bold" fill="#FFFFFF">PRIMARY</text>
+  <text x="300" y="258" text-anchor="middle" font-size="18" fill="#FFFFFF">mongodb1 · port 27017</text>
+
+  <!-- replication -->
+  <line x1="240" y1="284" x2="150" y2="410" stroke="#4783E4" stroke-width="3" marker-end="url(#a-blue)"/>
+  <line x1="360" y1="284" x2="450" y2="410" stroke="#4783E4" stroke-width="3" marker-end="url(#a-blue)"/>
+  <text x="300" y="352" text-anchor="middle" font-size="18" font-weight="bold" fill="#4783E4">replication</text>
+  <text x="300" y="374" text-anchor="middle" font-size="16" fill="#4783E4">(oplog)</text>
+
+  <!-- Secondaries -->
+  <rect x="30" y="414" width="230" height="96" rx="12" fill="#EAF1FC" stroke="#4783E4" stroke-width="2"/>
+  <text x="145" y="454" text-anchor="middle" font-size="24" font-weight="bold" fill="#222222">SECONDARY</text>
+  <text x="145" y="486" text-anchor="middle" font-size="18" fill="#535353">mongodb2 · 27018</text>
+
+  <rect x="340" y="414" width="230" height="96" rx="12" fill="#EAF1FC" stroke="#4783E4" stroke-width="2"/>
+  <text x="455" y="454" text-anchor="middle" font-size="24" font-weight="bold" fill="#222222">SECONDARY</text>
+  <text x="455" y="486" text-anchor="middle" font-size="18" fill="#535353">mongodb3 · 27019</text>
+
+  <!-- heartbeat -->
+  <line x1="264" y1="462" x2="336" y2="462" stroke="#FF7F00" stroke-width="2" stroke-dasharray="5 4"
+        marker-start="url(#a-orange)" marker-end="url(#a-orange)"/>
+
+  <!-- legend -->
+  <text x="300" y="552" text-anchor="middle" font-size="18" fill="#222222">Replica set <tspan font-weight="bold">rs0</tspan></text>
+  <text x="300" y="580" text-anchor="middle" font-size="16" fill="#FF7F00">- - heartbeat every 2 s → automatic failover</text>
+</svg>
