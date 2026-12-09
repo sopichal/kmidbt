@@ -465,6 +465,46 @@ def apply_scale(tx, scale):
 # tables and column re-flow
 # --------------------------------------------------------------------------
 TABLE_SIZE_PT = 16
+
+# Table style "Light Style 1 - Accent 1". PowerPoint knows its built-in styles by
+# this id; the definition is embedded in ppt/tableStyles.xml as well so other
+# renderers (LibreOffice, Keynote) draw it the same way. It is PowerPoint's
+# "Light Style 1" with the line/band colour tx1 replaced by accent1 (text stays tx1).
+TABLE_STYLE_ID = "{3B4B98B0-60AC-42C2-AFA5-B58CD77FA1E5}"
+_ACC = '<a:solidFill><a:schemeClr val="accent1"/></a:solidFill>'
+_LINE = f'<a:ln w="12700" cmpd="sng">{_ACC}</a:ln>'
+_NOLINE = '<a:ln><a:noFill/></a:ln>'
+_BAND = '<a:fill><a:solidFill><a:schemeClr val="accent1"><a:alpha val="20000"/></a:schemeClr></a:solidFill></a:fill>'
+TABLE_STYLE_XML = (
+    f'<a:tblStyle xmlns:a="{A}" styleId="{TABLE_STYLE_ID}" styleName="Light Style 1 - Accent 1">'
+    '<a:wholeTbl><a:tcTxStyle><a:fontRef idx="minor"><a:prstClr val="black"/></a:fontRef>'
+    '<a:schemeClr val="tx1"/></a:tcTxStyle><a:tcStyle><a:tcBdr>'
+    f'<a:left>{_NOLINE}</a:left><a:right>{_NOLINE}</a:right>'
+    f'<a:top>{_LINE}</a:top><a:bottom>{_LINE}</a:bottom>'
+    f'<a:insideH>{_NOLINE}</a:insideH><a:insideV>{_NOLINE}</a:insideV>'
+    '</a:tcBdr><a:fill><a:noFill/></a:fill></a:tcStyle></a:wholeTbl>'
+    f'<a:band1H><a:tcStyle><a:tcBdr/>{_BAND}</a:tcStyle></a:band1H>'
+    '<a:band2H><a:tcStyle><a:tcBdr/></a:tcStyle></a:band2H>'
+    f'<a:band1V><a:tcStyle><a:tcBdr/>{_BAND}</a:tcStyle></a:band1V>'
+    '<a:lastCol><a:tcTxStyle b="on"/><a:tcStyle><a:tcBdr/></a:tcStyle></a:lastCol>'
+    '<a:firstCol><a:tcTxStyle b="on"/><a:tcStyle><a:tcBdr/></a:tcStyle></a:firstCol>'
+    f'<a:lastRow><a:tcTxStyle b="on"/><a:tcStyle><a:tcBdr><a:top>{_LINE}</a:top></a:tcBdr>'
+    '<a:fill><a:noFill/></a:fill></a:tcStyle></a:lastRow>'
+    f'<a:firstRow><a:tcTxStyle b="on"/><a:tcStyle><a:tcBdr><a:bottom>{_LINE}</a:bottom></a:tcBdr>'
+    '<a:fill><a:noFill/></a:fill></a:tcStyle></a:firstRow>'
+    '</a:tblStyle>')
+
+
+def embed_table_style(prs):
+    """Add the table style definition to ppt/tableStyles.xml (if not there yet)."""
+    for part in prs.part.package.iter_parts():
+        if str(part.partname) != "/ppt/tableStyles.xml":
+            continue
+        root = etree.fromstring(part.blob)
+        if root.find(f'a:tblStyle[@styleId="{TABLE_STYLE_ID}"]', NS) is None:
+            root.append(etree.fromstring(TABLE_STYLE_XML))
+        root.set("def", TABLE_STYLE_ID)        # default for tables added later in PowerPoint
+        part._blob = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
 CELL_MARGIN = 91440          # default top+bottom cell inset (EMU)
 INSET = 2 * 50800            # text box top+bottom inset used by the theme
 GAP = 120000                 # vertical gap between stacked shapes
@@ -473,6 +513,13 @@ GAP = 120000                 # vertical gap between stacked shapes
 def style_table(gf):
     """Readable table text (Avenir 16pt, code runs keep Consolas) + explicit row heights."""
     table = gf.table
+    tbl_pr = table._tbl.tblPr
+    style_id = tbl_pr.find("a:tableStyleId", NS)
+    if style_id is None:
+        style_id = etree.SubElement(tbl_pr, qn("a:tableStyleId"))
+    style_id.text = TABLE_STYLE_ID
+    tbl_pr.set("firstRow", "1")                # header row formatting
+    tbl_pr.set("bandRow", "1")                 # banded rows
     col_w = [c.width for c in table.columns]
     total = 0
     for r_i, row in enumerate(table.rows):
@@ -606,6 +653,7 @@ def add_slide_number(slide, number):
 
 def postprocess(path):
     prs = Presentation(path)
+    embed_table_style(prs)
     for number, slide in enumerate(prs.slides, 1):
         for shape in slide.shapes:
             if not shape.has_text_frame:

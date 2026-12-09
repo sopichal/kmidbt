@@ -1,17 +1,37 @@
+# 3-node MongoDB replica set (rs0) with authentication.
+#
+# A replica set with authentication needs a shared key file that the members
+# use to authenticate each other. Each node writes the same (hard-coded,
+# educational - NOT for production) key into the container with the strict
+# permissions mongod requires, then starts through the image's normal
+# entrypoint. A bind-mounted key file would hit permission problems on
+# macOS/Windows hosts.
+
+x-mongo-node: &mongo-node
+  image: mongo:7.0
+  environment:
+    MONGO_INITDB_ROOT_USERNAME: admin
+    MONGO_INITDB_ROOT_PASSWORD: reptiles
+    RS_KEY: kmidbtReplicaSetKeyForEducationalUseOnly0123456789abcdefghijklmnopqrstuvwxyz
+  entrypoint:
+    - bash
+    - -c
+    - |
+      printf '%s' "$$RS_KEY" > /etc/mongo-keyfile
+      chmod 400 /etc/mongo-keyfile
+      chown 999:999 /etc/mongo-keyfile
+      exec docker-entrypoint.sh mongod --replSet rs0 --bind_ip_all --keyFile /etc/mongo-keyfile
+  networks:
+    - kmidbt-net
+
 services:
   mongodb1:
-    image: mongo:7.0
+    <<: *mongo-node
     container_name: mongodb1
-    command: ["--replSet", "rs0", "--bind_ip_all"]
     ports:
       - "27017:27017"
-    environment:
-      MONGO_INITDB_ROOT_USERNAME: admin
-      MONGO_INITDB_ROOT_PASSWORD: reptiles
     volumes:
       - mongodb1-data:/data/db
-    networks:
-      - kmidbt-net
     healthcheck:
       test: echo "try { rs.status() } catch (err) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongodb1:27017'},{_id:1,host:'mongodb2:27017'},{_id:2,host:'mongodb3:27017'}]}) }" | mongosh -u admin -p reptiles --authenticationDatabase admin
       interval: 10s
@@ -20,32 +40,20 @@ services:
       start_period: 30s
 
   mongodb2:
-    image: mongo:7.0
+    <<: *mongo-node
     container_name: mongodb2
-    command: ["--replSet", "rs0", "--bind_ip_all"]
     ports:
       - "27018:27017"
-    environment:
-      MONGO_INITDB_ROOT_USERNAME: admin
-      MONGO_INITDB_ROOT_PASSWORD: reptiles
     volumes:
       - mongodb2-data:/data/db
-    networks:
-      - kmidbt-net
 
   mongodb3:
-    image: mongo:7.0
+    <<: *mongo-node
     container_name: mongodb3
-    command: ["--replSet", "rs0", "--bind_ip_all"]
     ports:
       - "27019:27017"
-    environment:
-      MONGO_INITDB_ROOT_USERNAME: admin
-      MONGO_INITDB_ROOT_PASSWORD: reptiles
     volumes:
       - mongodb3-data:/data/db
-    networks:
-      - kmidbt-net
 
   mongo-express:
     image: mongo-express:latest
@@ -71,3 +79,4 @@ volumes:
 
 networks:
   kmidbt-net:
+    name: kmidbt-net   # fixed name (no compose project prefix) so `docker run --network kmidbt-net` works

@@ -28,5 +28,25 @@ services:
     depends_on:
       - mongodb
 
+  restheart:
+    # REST API for MongoDB: http://localhost:8080/<collection>  (login admin / reptiles)
+    image: softinstigate/restheart:9.21.0
+    container_name: restheart
+    ports:
+      - "8080:8080"
+    environment:
+      # RHO overrides RESTHeart's default configuration:
+      #  - connect to the mongodb container
+      #  - expose the kmidbt database at the URL root  (/employees, /products, ...)
+      #  - simple file-based login admin/reptiles instead of a users collection in MongoDB
+      #    (list entries are addressed XPath-style, counting from 1)
+      RHO: >-
+        /mclient/connection-string->"mongodb://admin:reptiles@mongodb:27017/?authSource=admin";/http-listener/host->"0.0.0.0";/mongo/mongo-mounts[1]/what->"/kmidbt";/fileRealmAuthenticator/enabled->true;/basicAuthMechanism/authenticator->"fileRealmAuthenticator";/fileRealmAuthenticator/users[userid='admin']/password->"reptiles";/mongoRealmAuthenticator/enabled->false
+    networks:
+      - kmidbt-net
+    depends_on:
+      - mongodb
+
 networks:
   kmidbt-net:
+    name: kmidbt-net   # fixed name (no compose project prefix) so `docker run --network kmidbt-net` works

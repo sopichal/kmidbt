@@ -68,8 +68,11 @@ exactly one (say so), otherwise ask. Never guess silently.
   them (pandoc `hard_line_breaks` + `lists_without_preceding_blankline`).
 - Don't add a manual title slide; it is generated from `title`/`subtitle`.
 - Tables must be real markdown pipe tables, not text inside a ``` code
-  fence (fenced content always stays literal code). Tables get Avenir 16pt,
-  bold header row and explicit row heights.
+  fence (fenced content always stays literal code). Tables get the PowerPoint
+  table style "Light Style 1 - Accent 1" (also embedded in the deck and set as
+  its default), Avenir 16pt, bold header row and explicit row heights.
+- Put a table or image LAST on its slide: pandoc moves any text that follows
+  a table/image onto a new, untitled slide.
 - Side-by-side content: `:::::: {.columns}` with two `::: {.column}` divs
   (e.g. diagram left, bullets right). Pandoc stacks several tables/images of
   one column on top of each other; the post-processor re-flows such columns

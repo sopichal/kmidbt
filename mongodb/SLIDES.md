@@ -11,8 +11,10 @@ footer: KMI/Database Technologies
 2. MongoDB Basics & Architecture
 3. Setup & Docker Environment
 4. CRUD Operations & Queries
-5. Replication & Clustering
-6. Sources & References
+5. REST API over MongoDB
+6. Indexes & Schema Validation
+7. Replication & Clustering
+8. Sources & References
 
 ---
 
@@ -641,6 +643,181 @@ db.orders.aggregate([
 
 ---
 
+# 5. REST API over MongoDB
+
+---
+
+## Why a REST Layer?
+
+MongoDB speaks only its own binary wire protocol (drivers, mongosh) - there is no built-in HTTP interface, and the hosted Atlas Data API reached end of life on 30 September 2025.
+
+![](diagrams/mongodb-rest-api.png)
+
+---
+
+## RESTHeart: MongoDB over HTTP
+
+Ready-made REST server - every collection becomes a URL. Part of our compose files: http://localhost:8080, login `admin` / `reptiles`.
+
+| Request                                  | Meaning                      |
+|------------------------------------------|------------------------------|
+| `GET /`                                  | list collections             |
+| `GET /employees?filter=&sort=&keys=`     | query, sort, projection      |
+| `GET /employees/100?id_type=NUMBER`      | one document                 |
+| `GET /employees/_size`                   | count documents              |
+| `POST /departments`                      | insert                       |
+| `PATCH /departments/999?id_type=NUMBER`  | partial update (`$set`)      |
+| `DELETE /departments/999?id_type=NUMBER` | delete                       |
+
+---
+
+## RESTHeart with curl
+
+```bash
+curl -u admin:reptiles -G http://localhost:8080/employees \
+     --data-urlencode 'filter={"department_id":60}' \
+     --data-urlencode 'sort={"salary":-1}' \
+     --data-urlencode 'keys={"last_name":1,"salary":1}'
+```
+
+```json
+[ {"_id":103,"last_name":"Hunold","salary":9000},
+  {"_id":104,"last_name":"Ernst","salary":6000},
+  {"_id":105,"last_name":"Austin","salary":4800}, ... ]
+```
+
+The filter is an ordinary MongoDB query - operators like `$gt` work too.
+
+Demo: `examples/rest-restheart.sh`
+
+---
+
+## Own API: FastAPI + PyMongo
+
+Every endpoint is designed: URL, allowed parameters, response shape, validation.
+
+```python
+@app.get("/departments/{department_id}")
+def get_department(department_id: int):
+    result = list(db.departments.aggregate([
+        {"$match": {"_id": department_id}},
+        {"$lookup": {"from": "employees", "localField": "_id",
+                     "foreignField": "department_id", "as": "employees"}},
+    ]))
+    if not result:
+        raise HTTPException(404, "Department not found")
+    return result[0]
+```
+
+Code: `api/app.py`
+
+---
+
+## Running the Own API
+
+From the `mongodb/` directory, with MongoDB running:
+
+```bash
+# once: create mongodb/.venv and install the dependencies
+uv venv .venv
+uv pip install --python .venv/bin/python -r api/requirements.txt
+
+# terminal 1: start the API and leave it running
+.venv/bin/uvicorn api.app:app --reload --port 8000
+
+# terminal 2: run the curl demo
+./examples/rest-python-api.sh
+```
+
+- Interactive docs - try every endpoint in the browser: http://localhost:8000/docs
+- `--reload` restarts the server whenever `app.py` changes
+
+---
+
+## Own API with curl
+
+```bash
+curl http://localhost:8000/departments/60
+```
+
+```json
+{"_id": 60, "department_name": "IT",
+ "employees": [{"first_name": "Alexander", "last_name": "Hunold", ...}, ...]}
+```
+
+- `GET /stats/salaries` - average salary per department (aggregation)
+- `404` unknown id, `422` invalid input (`?limit=500`)
+- `409` a department with employees cannot be deleted - a business rule
+
+Demo: `examples/rest-python-api.sh`
+
+---
+
+## RESTHeart vs Own API
+
+Both return JSON straight from BSON documents - no object-relational mapping needed.
+
+|                     | RESTHeart                          | Own API (FastAPI)              |
+|---------------------|------------------------------------|--------------------------------|
+| Setup               | one container, no code             | code for every endpoint        |
+| URLs                | one per collection                 | designed per use case          |
+| Queries             | any MongoDB filter from the client | only parameters you allow      |
+| Joins, aggregations | predefined in collection metadata  | written in the endpoint        |
+| Business rules      | permissions only                   | any logic                      |
+| Authentication      | built in                           | add yourself                   |
+| Good for            | prototypes, admin and internal use | public and product APIs        |
+
+---
+
+# 6. Indexes & Schema Validation
+
+---
+
+## Running the Demo Scripts
+
+From the `mongodb/` directory, with MongoDB running - a throwaway `mongosh` container reads the script from `examples/`:
+
+```bash
+# macOS / Linux
+docker run --rm -i --network kmidbt-net \
+  -v "$(pwd)/examples:/examples" mongo:7.0 \
+  mongosh "mongodb://admin:reptiles@mongodb:27017/kmidbt?authSource=admin" \
+  --quiet --file /examples/indexes-explain.js
+```
+
+```powershell
+# Windows PowerShell
+docker run --rm -i --network kmidbt-net `
+  -v "${PWD}/examples:/examples" mongo:7.0 `
+  mongosh "mongodb://admin:reptiles@mongodb:27017/kmidbt?authSource=admin" `
+  --quiet --file /examples/indexes-explain.js
+```
+
+```dosbat
+REM Windows Command Prompt (cmd)
+docker run --rm -i --network kmidbt-net ^
+  -v "%cd%/examples:/examples" mongo:7.0 ^
+  mongosh "mongodb://admin:reptiles@mongodb:27017/kmidbt?authSource=admin" ^
+  --quiet --file /examples/indexes-explain.js
+```
+
+---
+
+## Demo Scripts without a Volume Mount
+
+Copy the script into the MongoDB container and run it there - the same commands on macOS, Windows PowerShell and cmd:
+
+```bash
+docker cp examples/indexes-explain.js mongodb:/tmp/indexes-explain.js
+docker exec mongodb mongosh -u admin -p reptiles --authenticationDatabase admin --quiet --file /tmp/indexes-explain.js
+```
+
+- Other scripts: replace `indexes-explain.js` with `schema-validation.js`, ...
+- 3-node cluster: container `mongodb1`, or the replica-set URI `mongodb1:27017,mongodb2:27017,mongodb3:27017/kmidbt?replicaSet=rs0&authSource=admin`
+- `transactions.js` needs the 3-node cluster
+
+---
+
 ## Indexes
 
 **Create index:**
@@ -664,11 +841,172 @@ db.products.createIndex({
 })
 ```
 
-**Why?** Indexes dramatically speed up queries!
+**Why?** Indexes dramatically speed up queries - the next slides measure it.
 
 ---
 
-# 5. Replication & Clustering
+## Measuring Queries with explain()
+
+```javascript
+db.orders_big.find({ customer_id: 42 })
+  .explain("executionStats")
+```
+
+**What to read in the output:**
+- `winningPlan` stages - `COLLSCAN` (whole collection) or `IXSCAN` (index)
+- `totalKeysExamined` - index entries read
+- `totalDocsExamined` - documents read
+- `nReturned` - documents returned
+
+**Goal:** examined ≈ returned
+
+Demo: `examples/indexes-explain.js` (generates 100 000 orders)
+
+---
+
+## Without vs With an Index
+
+Without an index MongoDB reads **every document** to find 20 orders - the work grows with the collection, with an index it grows with the result.
+
+```javascript
+db.orders_big.createIndex({ customer_id: 1 })
+```
+
+| Query `{ customer_id: 42 }` | No index | Index `{ customer_id: 1 }` |
+|-----------------------------|----------|----------------------------|
+| Plan                        | COLLSCAN | IXSCAN → FETCH             |
+| Documents examined          | 100 000  | 20                         |
+| Keys examined               | 0        | 20                         |
+| Documents returned          | 20       | 20                         |
+
+---
+
+## Compound Indexes: the ESR Rule
+
+```javascript
+db.orders_big.find({ customer_id: 42, total: { $gt: 100 } })
+             .sort({ order_date: -1 })
+```
+
+**ESR:** put **E**quality fields first, then **S**ort fields, then **R**ange fields - this avoids the blocking in-memory `SORT` stage.
+
+| Index (field order)                    | Plan                  | Keys examined |
+|----------------------------------------|-----------------------|---------------|
+| `customer_id, total, order_date` (ERS) | IXSCAN → SORT → FETCH | 16            |
+| `customer_id, order_date, total` (ESR) | IXSCAN → FETCH        | 21            |
+
+---
+
+## Forcing a Collection Scan
+
+```javascript
+// 1. the planner chooses an index
+db.orders_big.find({ customer_id: 42, total: { $gt: 100 } })
+  .sort({ order_date: -1 })
+  .explain("executionStats")
+
+// 2. ignore all indexes - read every document
+db.orders_big.find({ customer_id: 42, total: { $gt: 100 } })
+  .sort({ order_date: -1 })
+  .hint({ $natural: 1 })
+  .explain("executionStats")
+```
+
+**What to observe:**
+- `winningPlan` - `IXSCAN` with `indexName: 'E_S_R'` versus `COLLSCAN`
+- `totalDocsExamined` - 16 versus 100 000, for the same 16 results
+- A `SORT` stage appears - without the index, results are sorted in memory
+- `rejectedPlans` is empty - with a hint the planner has no choice
+
+---
+
+## Index vs Collection Scan
+
+Same result, 6 000× more documents read. The time is still small only because all 100 000 documents fit in RAM - the number of documents read is what grows with the data.
+
+| `explain()` field     | Without hint                   | `hint({ $natural: 1 })` |
+|-----------------------|--------------------------------|-------------------------|
+| `winningPlan`         | IXSCAN (`E_S_R`) → FETCH       | COLLSCAN → SORT         |
+| `totalKeysExamined`   | 21                             | 0                       |
+| `totalDocsExamined`   | 16                             | 100 000                 |
+| `nReturned`           | 16                             | 16                      |
+| `works` (work units)  | 22                             | 100 018                 |
+| `executionTimeMillis` | 0                              | 21                      |
+| `rejectedPlans`       | 2 (`E_R_S`, `customer_id_1`)   | none                    |
+
+---
+
+## Covered Queries
+
+```javascript
+db.orders_big.find(
+  { customer_id: 42, total: { $gt: 100 } },
+  { _id: 0, customer_id: 1, order_date: 1, total: 1 }
+).sort({ order_date: -1 })
+```
+
+- Plan: `IXSCAN → PROJECTION_COVERED`
+- Documents examined: **0** - the answer comes straight from the index
+- Works when every filtered and returned field is in the index (exclude `_id`)
+
+**Indexes are not free:** every insert, update and delete must update every index, and each index needs RAM and disk. Index the fields you actually query by.
+
+---
+
+## Schema Validation
+
+"Flexible schema" does not mean "no rules":
+
+```javascript
+db.createCollection("products_validated", {
+  validator: { $jsonSchema: {
+    bsonType: "object",
+    required: ["name", "price", "category"],
+    properties: {
+      price:    { bsonType: ["double", "int", "decimal"], minimum: 0.01 },
+      category: { enum: ["Electronics", "Accessories", "Audio", "Storage"] }
+    }
+  } },
+  validationAction: "error"
+})
+```
+
+---
+
+## Schema Validation in Action
+
+Demo: `examples/schema-validation.js`
+
+| Operation                          | Result                                    |
+|------------------------------------|-------------------------------------------|
+| Valid product                      | Inserted                                  |
+| Valid product + extra field `color`| Inserted - other fields are still allowed |
+| `price: -5`                        | Rejected - price: comparison failed       |
+| `category: "Toys"`                 | Rejected - value was not found in enum    |
+| No `price`                         | Rejected - missing: price                 |
+| Update `price` to `"free"`         | Rejected - updates are validated too      |
+
+---
+
+## Validation Options
+
+**validationLevel**
+- `strict` - validate all inserts and updates (default)
+- `moderate` - updates of documents that were already invalid are not checked
+
+**validationAction**
+- `error` - reject invalid documents (default)
+- `warn` - store them, but log a warning (good for introducing rules)
+
+**Existing collections:**
+```javascript
+db.runCommand({ collMod: "products", validator: { $jsonSchema: { ... } } })
+db.products.find({ $nor: [ { $jsonSchema: { ... } } ] })   // rule breakers
+```
+
+---
+
+# 7. Replication & Clustering
 
 ---
 
@@ -837,6 +1175,55 @@ docker start mongodb1
 
 ---
 
+## Multi-Document Transactions
+
+**Single-document writes are always atomic** - one reason to embed related data.
+
+**Some operations must change several documents together:**
+- Bank transfer: debit one account, credit another, log the transfer
+- Either all writes happen, or none of them
+
+**Transactions (since MongoDB 4.0):**
+- ACID across documents and collections
+- Need a **replica set** (or a sharded cluster)
+- Cost performance - prefer a data model where one document write is enough
+
+---
+
+## A Transaction in mongosh
+
+```javascript
+const session = db.getMongo().startSession()
+const sdb = session.getDatabase("kmidbt")
+session.startTransaction()
+try {
+  sdb.accounts.updateOne({ _id: "alice", balance: { $gte: 200 } },
+                         { $inc: { balance: -200 } })
+  sdb.accounts.updateOne({ _id: "bob" }, { $inc: { balance: 200 } })
+  sdb.transfers.insertOne({ from: "alice", to: "bob", amount: 200 })
+  session.commitTransaction()
+} catch (e) {
+  session.abortTransaction()      // roll back every write above
+} finally {
+  session.endSession()
+}
+```
+
+---
+
+## Transactions in Action
+
+Demo: `examples/transactions.js` (3-node cluster). **Isolation:** inside an open transaction Alice already has 700, other clients still see 800 until the commit.
+
+| Scenario                              | Result                       | Alice | Bob |
+|---------------------------------------|------------------------------|-------|-----|
+| Start                                 |                              | 1000  | 500 |
+| Alice → Bob 200                       | COMMITTED                    | 800   | 700 |
+| Bob → Alice 300, crash after debit    | ABORTED                      | 800   | 700 |
+| Bob → Alice 5000                      | ABORTED - insufficient funds | 800   | 700 |
+
+---
+
 ## Sharding (Advanced)
 
 :::::: {.columns}
@@ -895,7 +1282,7 @@ docker exec mongodb mongodump \
 
 ---
 
-# 6. Sources & References
+# 8. Sources & References
 
 ---
 

@@ -15,6 +15,11 @@ MongoDB Docker environment with Mongo Express web client for the KMI DBT course.
   - Access: http://localhost:8081
   - No authentication required for educational use
 
+- **RESTHeart** (REST API over MongoDB, single-node setups)
+  - Port: 8080
+  - Access: http://localhost:8080 (`kmidbt` collections at the root, e.g. `/employees`)
+  - Login: admin / reptiles
+
 ## Quick Start
 
 From the `mongodb/` directory:
@@ -88,6 +93,64 @@ Sample queries are available in the `examples/` directory:
 - `hr-queries.js` - 32 HR database queries demonstrating relationships, aggregations, CRUD operations
 - `ecommerce-queries.js` - 50 e-commerce queries showing embedded documents, arrays, and complex analytics
 
+Runnable demo scripts (each creates its own collections, so they work without the sample data):
+
+| Script | Shows | Needs |
+|--------|-------|-------|
+| `indexes-explain.js` | `explain()`, COLLSCAN vs IXSCAN, ESR rule, covered queries (100 000 generated orders) | single node or cluster |
+| `schema-validation.js` | `$jsonSchema` validator, rejected inserts/updates, `warn` vs `error` | single node or cluster |
+| `transactions.js` | bank transfer: commit, abort after a crash, isolation | 3-node cluster |
+
+Run a script in a throwaway `mongosh` container (from the `mongodb/` directory).
+macOS / Linux:
+
+```bash
+# single node (compose.yml / compose-1-node-persistence.yml)
+docker run --rm -i --network kmidbt-net -v "$(pwd)/examples:/examples" mongo:7.0 \
+  mongosh "mongodb://admin:reptiles@mongodb:27017/kmidbt?authSource=admin" \
+  --quiet --file /examples/indexes-explain.js
+
+# 3-node cluster (compose-3-node-cluster-persistence.yml)
+docker run --rm -i --network kmidbt-net -v "$(pwd)/examples:/examples" mongo:7.0 \
+  mongosh "mongodb://admin:reptiles@mongodb1:27017,mongodb2:27017,mongodb3:27017/kmidbt?replicaSet=rs0&authSource=admin" \
+  --quiet --file /examples/transactions.js
+```
+
+Windows PowerShell:
+```powershell
+# single node
+docker run --rm -i --network kmidbt-net `
+  -v "${PWD}/examples:/examples" mongo:7.0 `
+  mongosh "mongodb://admin:reptiles@mongodb:27017/kmidbt?authSource=admin" `
+  --quiet --file /examples/indexes-explain.js
+
+# 3-node cluster
+docker run --rm -i --network kmidbt-net `
+  -v "${PWD}/examples:/examples" mongo:7.0 `
+  mongosh "mongodb://admin:reptiles@mongodb1:27017,mongodb2:27017,mongodb3:27017/kmidbt?replicaSet=rs0&authSource=admin" `
+  --quiet --file /examples/transactions.js
+```
+
+Windows Command Prompt (cmd):
+```bat
+docker run --rm -i --network kmidbt-net ^
+  -v "%cd%/examples:/examples" mongo:7.0 ^
+  mongosh "mongodb://admin:reptiles@mongodb:27017/kmidbt?authSource=admin" ^
+  --quiet --file /examples/indexes-explain.js
+```
+
+Without a volume mount - copy the script into the container and run it there.
+The same commands work on macOS, Linux, Windows PowerShell and cmd
+(3-node cluster: use the container `mongodb1`):
+```bash
+docker cp examples/indexes-explain.js mongodb:/tmp/indexes-explain.js
+docker exec mongodb mongosh -u admin -p reptiles --authenticationDatabase admin --quiet --file /tmp/indexes-explain.js
+```
+
+`indexes-explain.js` leaves a 100 000-document collection `orders_big` in `kmidbt`; remove it with
+`docker exec mongodb mongosh -u admin -p reptiles --authenticationDatabase admin --quiet --eval 'db.getSiblingDB("kmidbt").orders_big.drop()'`
+(in cmd use double quotes outside and single quotes inside: `--eval "db.getSiblingDB('kmidbt').orders_big.drop()"`).
+
 ### Running Example Queries
 
 **Via Mongo Express:**
@@ -107,6 +170,32 @@ use kmidbt
 
 # Run queries from the examples files
 # (Copy and paste queries from examples/*.js files)
+```
+
+## REST APIs
+
+MongoDB itself has no HTTP/REST interface. The course shows two ways to add one:
+
+The `examples/rest-*.sh` demos are bash scripts: on Windows run them in Git Bash or WSL
+(or copy the individual `curl` commands - `curl.exe` ships with Windows 10 and 11).
+
+**1. RESTHeart** - ready-made REST server, starts with the single-node compose files:
+
+```bash
+curl -u admin:reptiles http://localhost:8080/                       # list collections
+curl -u admin:reptiles -G http://localhost:8080/employees \
+     --data-urlencode 'filter={"department_id":60}' --data-urlencode 'sort={"salary":-1}'
+bash examples/rest-restheart.sh                                    # full demo (GET/POST/PATCH/DELETE)
+```
+
+**2. Hand-written API** (`api/app.py`, FastAPI + PyMongo) - every endpoint designed on purpose,
+e.g. `/departments/60` returns the department with its employees (`$lookup`), `/stats/salaries` runs an aggregation.
+
+```bash
+uv venv .venv                                                       # once: create mongodb/.venv
+uv pip install --python .venv/bin/python -r api/requirements.txt   # once: install dependencies
+.venv/bin/uvicorn api.app:app --reload --port 8000                  # terminal 1, http://localhost:8000/docs
+./examples/rest-python-api.sh                                      # terminal 2: full demo
 ```
 
 ## Compose File Options
