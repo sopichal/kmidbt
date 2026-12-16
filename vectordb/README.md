@@ -7,6 +7,8 @@ This project demonstrates using PostgreSQL with the pgvector extension for stori
 ```
 vectordb/
 ├── compose.yaml              # Docker Compose configuration
+├── SLIDES.md                 # Lecture slides (source for md2pptx)
+├── diagrams/                 # Images used by the slides
 ├── ddl/                      # Auto-run initialization scripts
 │   ├── 01_create_extension.sql
 │   ├── 02_create_tables.sql
@@ -18,7 +20,10 @@ vectordb/
 │   ├── example_04_custom_profile_search.sql
 │   ├── example_05_vector_arithmetic_simple.sql
 │   ├── example_06_vector_arithmetic_advanced.sql
-│   └── reference_pgvector_operators.sql
+│   ├── reference_pgvector_operators.sql
+│   └── run_example.sh, run_all_examples.sh, run_examples_quick.sh
+├── aiembeding/               # OpenAI text embeddings demo (see aiembeding/README.md)
+│   └── python-aiembedings/   # Cross-platform Python CLI version
 ├── start.sh                  # Quick start script
 └── restart.sh                # Clean restart script
 ```
@@ -42,7 +47,7 @@ Each fruit is represented by a 4-dimensional vector:
 ### 1. Start the Services
 
 ```bash
-cd /Users/sopichal/projects/kmidbt/git/repo/kmidbt/vectordb
+cd vectordb
 ./start.sh
 ```
 
@@ -62,10 +67,10 @@ docker compose logs postgres-vectordb
 
 1. Open browser: http://localhost:9979
 2. First time setup:
-   - Create admin user
+   - Create admin user (CloudBeaver has no default password - you choose it in the setup wizard)
    - Add new connection:
      - Driver: PostgreSQL
-     - Host: postgres-vectordb
+     - Host: postgres-vectordb (container name - not `localhost`)
      - Port: 5432
      - Database: vectordb
      - User: vectoruser
@@ -82,7 +87,7 @@ The following scripts run automatically on first startup (from `/ddl` directory)
 After initialization, you'll have:
 - ✅ pgvector extension enabled
 - ✅ `fruits` table with 4D vector embeddings
-- ✅ IVFFlat index for fast similarity search
+- ✅ IVFFlat index for similarity search (see [Index Performance](#index-performance) - it needs `ivfflat.probes` on this tiny dataset)
 - ✅ 16 sample fruits ready for querying
 
 ## Example Queries
@@ -160,11 +165,21 @@ Strawberry vector: `[0.9, 0.8, 0.85, 0.6]`
 - High sweetness (0.85) - very sweet
 - Moderate sourness (0.6) - slight tartness
 
-Expected similar fruits:
-1. **Cherry** - Similar color, sweetness, low sourness
-2. **Blueberry** - Similar taste and sweetness profiles
-3. **Blackberry** - Similar berry characteristics
-4. **Raspberry** - Similar color, moderate sweetness
+Most similar fruits (exact search, Strawberry excluded):
+
+| Rank | Cosine (`<=>`, example_01) | Euclidean (`<->`, example_02) |
+|------|----------------------------|-------------------------------|
+| 1 | Blueberry (0.9985) | Cherry (0.1225) |
+| 2 | Blackberry (0.9978) | Blackberry (0.1871) |
+| 3 | Cherry (0.9972) | Plum (0.2550) |
+| 4 | Plum (0.9925) | Raspberry (0.2598) |
+| 5 | Raspberry (0.9866) | Blueberry (0.2646) |
+
+The metric changes the ranking: cosine compares only the *direction* of the
+vectors (the flavor profile), Euclidean also compares their *magnitude*.
+Blueberry `[0.7, 0.7, 0.75, 0.5]` has almost the same proportions as
+Strawberry but lower values, so it ranks first by cosine and last by Euclidean.
+Cherry `[0.9, 0.85, 0.8, 0.5]` has the closest absolute values.
 
 ## Sample Data
 
@@ -200,12 +215,26 @@ docker compose up -d
 
 ## Index Performance
 
-The `ivfflat` index dramatically improves query performance:
-- Without index: O(n) - scans all vectors
-- With index: O(√n) - approximate nearest neighbor search
-- Trade-off: slight accuracy loss for major speed gain
+The `ivfflat` index speeds up search on large tables:
+- Without index: exact search - scans all vectors
+- With index: approximate nearest neighbor search - vectors are split into
+  `lists` clusters and only the `ivfflat.probes` nearest clusters are searched
+- Trade-off: some accuracy (recall) loss for a major speed gain
 
-Note: You may see "index created with little data" warning on first startup. This is normal - the index performs better with 100+ vectors.
+**Important for this demo:** the index is created with `lists = 100`, but the
+table has only 16 rows, and by default only 1 list is probed
+(`ivfflat.probes = 1`). PostgreSQL still uses the index, so queries can return
+**fewer rows or the wrong fruits** - e.g. example_03 (sweetness) returns no
+rows at all. Before running the examples, set in the same session:
+
+```sql
+SET ivfflat.probes = 100;   -- search all lists = exact results
+```
+
+Alternatively drop the index (`DROP INDEX fruits_embedding_idx;`) - on 16 rows
+a full scan is instant. A rule of thumb for `lists` is `rows / 1000`
+(up to 1M rows), and the index should be built **after** the data is loaded.
+This is also why you see the "index created with little data" notice on first startup.
 
 ## Troubleshooting
 
@@ -214,9 +243,23 @@ Note: You may see "index created with little data" warning on first startup. Thi
 
 **Issue**: CloudBeaver won't connect
 **Solution**: Wait ~10 seconds after starting for PostgreSQL to be fully ready. Verify with `docker compose ps`.
+Use host `postgres-vectordb`, not `localhost`. If it still fails, check that
+both containers are on the same network:
+`docker inspect -f '{{json .NetworkSettings.Networks}}' postgres-vectordb` -
+if it prints `{}`, recreate the stack with `docker compose down && docker compose up -d`
+(data in `./datadir` is kept).
 
-**Issue**: Queries returning unexpected results
-**Solution**: Check that data was inserted correctly with `SELECT * FROM fruits;`
+**Issue**: Forgot the CloudBeaver admin password
+**Solution**: It cannot be recovered. Reset CloudBeaver (saved connections are lost, database data is kept):
+`docker compose stop cloudbeaver && rm -rf cloudbeaver-data/.data cloudbeaver-data/GlobalConfiguration && docker compose up -d cloudbeaver`
+
+**Issue**: Queries return too few rows or unexpected results
+**Solution**: Run `SET ivfflat.probes = 100;` first - see [Index Performance](#index-performance).
+Check that data was inserted correctly with `SELECT * FROM fruits;`
+
+**Issue**: Warning "database vectordb has a collation version mismatch"
+**Solution**: Harmless (data directory created with an older image). Silence it once with
+`ALTER DATABASE vectordb REFRESH COLLATION VERSION;`
 
 ## Next Steps
 
